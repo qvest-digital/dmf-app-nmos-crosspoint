@@ -11,6 +11,10 @@
 # Published as ghcr.io/<owner>/<repo>, logged in with the workflow's own
 # GITHUB_TOKEN, so no secret is needed. Pushing from the workflow also links
 # the package to this repository, which a push from a workstation does not.
+#
+# After the push, the linux/amd64 image gets a CycloneDX SBOM, kept as the
+# sbom-<sha> artifact and attached to the image in GHCR, and the job fails
+# on a fixable HIGH or CRITICAL finding not accepted in .trivyignore.yaml.
 
 name: Docker
 
@@ -80,6 +84,7 @@ jobs:
       # EVERYTHING ran under QEMU; the Dockerfile now pins vite/tsc to
       # $BUILDPLATFORM so only the production `npm ci` is emulated.
       - name: Build and push (linux/amd64, linux/arm64)
+        id: build
         uses: docker/build-push-action@v5
         with:
           context: .
@@ -91,3 +96,76 @@ jobs:
           # runs so source-only changes finish in ~2-3 min instead of 10+.
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The SBOM describes the linux/amd64 image as pushed, pulled back by
+      # digest. It is attached to that image manifest, not to the index or
+      # its provenance attestation, because the manifest is what a linux/amd64
+      # pull resolves to.
+      - name: Resolve the linux/amd64 image manifest
+        id: subject
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          INDEX: ${{ steps.build.outputs.digest }}
+        run: |
+          digest=$(docker buildx imagetools inspect --raw "$IMAGE@$INDEX" | jq -r '
+            [.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64") | .digest]
+            | if length == 1 then .[0] else error("expected one linux/amd64 manifest") end')
+          echo "ref=$IMAGE@$digest" >> "$GITHUB_OUTPUT"
+
+      # Pinned by commit: a tag of a third-party action can be moved.
+      - name: Set up Trivy
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+
+      # The image is catalogued once. The vulnerability report, the SPDX copy
+      # and the gate below are all derived from this one CycloneDX SBOM, so
+      # what a finding was matched against is the file that is kept.
+      - name: Generate SBOM and vulnerability report
+        env:
+          REF: ${{ steps.subject.outputs.ref }}
+        run: |
+          trivy image --quiet --format cyclonedx --output sbom.cdx.json "$REF"
+          trivy sbom --quiet --format spdx-json --output sbom.spdx.json sbom.cdx.json
+          trivy sbom --quiet --format json --output report.json sbom.cdx.json
+          # What the gate below sees, and what .trivyignore.yaml accepts.
+          # report.json keeps every finding regardless.
+          {
+            echo '### Trivy: fixable HIGH and CRITICAL'
+            echo "Image: \`$REF\`"
+            echo '```'
+            trivy sbom --quiet --format table --severity HIGH,CRITICAL \
+              --ignore-unfixed --ignorefile .trivyignore.yaml --show-suppressed \
+              sbom.cdx.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload SBOM and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ github.sha }}
+          path: |
+            sbom.cdx.json
+            sbom.spdx.json
+            report.json
+
+      - name: Set up ORAS
+        uses: oras-project/setup-oras@5e2f2482b30b0cb3e14e67f89a80c88c659a7c63 # v2.0.3
+        with:
+          version: 1.3.6
+
+      # Stored beside the image in GHCR as an OCI referrer, so the SBOM of a
+      # published tag outlives the workflow artifact's retention.
+      - name: Attach SBOM to the image
+        env:
+          SUBJECT: ${{ steps.subject.outputs.ref }}
+        run: |
+          oras attach --artifact-type application/vnd.cyclonedx+json \
+            "$SUBJECT" sbom.cdx.json:application/vnd.cyclonedx+json
+
+      # Last, so a finding fails the job without holding back the push. A
+      # finding accepted in .trivyignore.yaml does not fail it.
+      - name: Fail on fixable HIGH and CRITICAL
+        run: |
+          trivy sbom --quiet --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile .trivyignore.yaml --exit-code 1 sbom.cdx.json

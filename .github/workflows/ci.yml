@@ -1,6 +1,6 @@
 # Checks for pull requests. Pushes to master run the server and ui jobs
 # too, which also seeds the npm caches pull requests restore from; the
-# image on master is built by docker-publish.yml.
+# image on master is built, scanned and published by docker-publish.yml.
 
 name: CI
 
@@ -103,3 +103,50 @@ jobs:
             type=gha
             type=gha,scope=pr
           cache-to: type=gha,scope=pr,mode=max
+          # Loaded, so the SBOM below describes the image this build
+          # produced.
+          load: true
+          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+
+      # Pinned by commit: a tag of a third-party action can be moved.
+      - name: Set up Trivy
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+
+      # The image is catalogued once. The vulnerability report, the SPDX copy
+      # and the gate below are all derived from this one CycloneDX SBOM, so
+      # what a finding was matched against is the file that is kept.
+      - name: Generate SBOM and vulnerability report
+        env:
+          REF: ghcr.io/${{ github.repository }}:${{ github.sha }}
+        run: |
+          trivy image --quiet --format cyclonedx --output sbom.cdx.json "$REF"
+          trivy sbom --quiet --format spdx-json --output sbom.spdx.json sbom.cdx.json
+          trivy sbom --quiet --format json --output report.json sbom.cdx.json
+          # What the gate below sees, and what .trivyignore.yaml accepts.
+          # report.json keeps every finding regardless.
+          {
+            echo '### Trivy: fixable HIGH and CRITICAL'
+            echo '```'
+            trivy sbom --quiet --format table --severity HIGH,CRITICAL \
+              --ignore-unfixed --ignorefile .trivyignore.yaml --show-suppressed \
+              sbom.cdx.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload SBOM and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ github.sha }}
+          path: |
+            sbom.cdx.json
+            sbom.spdx.json
+            report.json
+
+      # Last, so the SBOM and report are kept when a finding fails the job.
+      # A finding accepted in .trivyignore.yaml does not fail it.
+      - name: Fail on fixable HIGH and CRITICAL
+        run: |
+          trivy sbom --quiet --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile .trivyignore.yaml --exit-code 1 sbom.cdx.json
