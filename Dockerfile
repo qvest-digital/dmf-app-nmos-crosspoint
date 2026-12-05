@@ -80,10 +80,16 @@ RUN node -e "const [a,b,c]=process.versions.node.split('.').map(Number); \
   if (a < 24 || (a === 24 && (b < 22 || (b === 22 && c < 1)))) { \
     console.error('Node ' + process.version + ': need 24.22.1 or newer (CVE-2026-111497)'); process.exit(1); }"
 
-# Runtime needs libopus so @discordjs/opus's native binding can load.
+# Runtime needs libopus so @discordjs/opus's native binding can load. The
+# upgrade takes Debian security fixes the base image has not picked up yet.
+# npm and corepack are removed: nothing runs them here, and the tar bundled
+# with npm carries vulnerabilities of its own.
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends libopus0 \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 # node_modules come from the prod-deps stage — same architecture and the
 # same glibc as this node:24-slim image, so no rebuild is needed here.
