@@ -129,7 +129,7 @@ jobs:
           {
             echo '### Trivy: fixable HIGH and CRITICAL'
             echo '```'
-            trivy sbom --quiet --format table --severity HIGH,CRITICAL \
+            trivy sbom --quiet --format table --table-mode detailed --severity HIGH,CRITICAL \
               --ignore-unfixed --ignorefile .trivyignore.yaml --show-suppressed \
               sbom.cdx.json
             echo '```'
