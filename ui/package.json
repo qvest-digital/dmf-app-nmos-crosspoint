@@ -11,15 +11,15 @@
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^3.0.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.2",
     "sass": "^1.70.0",
-    "svelte": "^4.2.8",
+    "svelte": "^5.55.7",
     "svelte-check": "^4.8.1",
     "svelte-hero-icons": "^5.1.0",
     "tslib": "^2.6.2",
     "typescript": "^5.2.2",
-    "vite": "^5.4.7"
+    "vite": "^8.4.3"
   },
   "dependencies": {
     "@fontsource-variable/roboto-mono": "^5.0.18",
@@ -27,7 +27,7 @@
     "autoprefixer": "^10.4.17",
     "daisyui": "^4.6.1",
     "js-sha256": "^0.11.0",
-    "postcss": "^8.4.33",
+    "postcss": "^8.5.28",
     "rfc6902": "^5.1.1",
     "rxjs": "^7.8.1",
     "svelte-json-tree": "^2.2.0",
@@ -38,6 +38,9 @@
   "overrides": {
     "rimraf": "^6.0.1",
     "glob": "^12.0.0",
-    "inflight": "npm:lru-cache@^10.4.3"
+    "inflight": "npm:lru-cache@^10.4.3",
+    "svelte-json-tree": {
+      "svelte": "$svelte"
+    }
   }
 }
