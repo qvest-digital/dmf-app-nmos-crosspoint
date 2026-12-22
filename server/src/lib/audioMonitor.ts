@@ -464,7 +464,10 @@ export class AudioMonitorService {
         const { RTCPeerConnection, MediaStreamTrack } = _werift;
         let pc: any, track: any, offer: any;
         try {
-            pc = new RTCPeerConnection({ iceServers: [] });
+            // Host candidates only. With an empty iceServers, werift falls
+            // back to a public STUN server unless told otherwise, and the
+            // offer then waits for an answer a media network may never get.
+            pc = new RTCPeerConnection({ iceServers: [], iceUseDefaultStunServer: false });
             track = new MediaStreamTrack({ kind: "audio" });
             // Prefer addTransceiver(track, opts) but fall back to addTrack
             // if the signature isn't what we expect on this werift version.
