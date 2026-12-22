@@ -43,7 +43,7 @@ WORKDIR /build/server
 
 # Only tsc runs here — no native modules are compiled in this stage, so it
 # needs no toolchain and can stay on the build host's architecture.
-COPY server/package*.json ./
+COPY server/package*.json server/.npmrc ./
 RUN npm ci --no-audit --no-fund --prefer-offline
 
 COPY server/ ./
@@ -62,16 +62,9 @@ RUN apt-get update \
         libopus-dev libopus0 \
  && rm -rf /var/lib/apt/lists/*
 
-COPY server/package*.json ./
+COPY server/package*.json server/.npmrc ./
 RUN npm ci --omit=dev --no-audit --no-fund --prefer-offline \
  && npm cache clean --force
-
-# tar is a dependency of @discordjs/node-pre-gyp, which needs it only to
-# unpack a downloaded prebuilt binding during the install above; loading
-# the binding at runtime does not touch it. node-pre-gyp asks for tar 6,
-# whose vulnerabilities are fixed only in tar 8, and tar 8 breaks its
-# unpacking. So tar 6 stays for the install and is left out of the image.
-RUN find . -type d -path '*/node_modules/tar' -prune -exec rm -rf {} +
 
 
 # ============================== Runtime ==================================
