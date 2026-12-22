@@ -8,8 +8,8 @@ keycloak:
 
 image:
   repository: ghcr.io/qvest-digital/dmf-app-nmos-crosspoint
-  tag: "4.63"
-  digest: sha256:f476f6ba112a3701c3fcc6e43e0ef19eba8fc176adbe84b45b0deafdab5ad910
+  tag: "4.65"
+  digest: sha256:f78a365b25fcce4cc8d9ac4de170c2e80e58ac93e41b3caa9ca1b3c12486eb91
 
 # Registry the crosspoint queries through its Query API; ip is required. The
 # name is used rather than mDNS discovery because mDNS does not reach a pod.
