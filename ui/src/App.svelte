@@ -208,12 +208,12 @@
     <Route path="/"          ><Crosspoint bind:this="{crosspointComponent}" autoTake={autoTake} on:updateGlobalTake={(e)=>{updateGlobalTake(e)}}></Crosspoint></Route>
     <Route path="/crosspoint"><Crosspoint bind:this="{crosspointComponent}" autoTake={autoTake} on:updateGlobalTake={(e)=>{updateGlobalTake(e)}}></Crosspoint></Route>
 
-    <Route path="/details" component={Details}/>
+    <Route path="/details"><Details/></Route>
 
-    <Route path="/debug" component={Debug}/>
-    <Route path="/logging" component={Logging}/>
+    <Route path="/debug"><Debug/></Route>
+    <Route path="/logging"><Logging/></Route>
 
-    <Route path="/setup" component={Setup}/>
+    <Route path="/setup"><Setup/></Route>
 
     <Route><h2>404 : Not found</h2></Route>
 
